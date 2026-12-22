@@ -1458,7 +1458,10 @@ function endlessList(s, avoid, hard) {
     // 同じ回の中では、なるべくまだ出していない国から（使い切ったら同じ国も出す。1か国に問題が2つ以上ある難しさもあるので、1問ごとに選び直す）
     for (let c = 0; c < n && ids.length; c++) {
       const prev = out.length ? out[out.length - 1][1] : avoid, pn = prev && G.QBY[prev] ? noOf(prev) : -1, used = new Set(out.map((x) => noOf(x[1])));
-      let j = ids.findIndex((q) => noOf(q) !== pn && !used.has(noOf(q))); if (j < 0) j = ids.findIndex((q) => noOf(q) !== pn); if (j < 0) j = 0;
+      let j = ids.findIndex((q) => noOf(q) !== pn && !used.has(noOf(q)));
+      if (j < 0) { // 使い切ったら、残りの問題がいちばん多い国を先に（上級は1か国に6問ほどあり、最後に同じ国だけが残って続けて出るのを防ぐ）
+        const left = {}; for (const q of ids) left[noOf(q)] = (left[noOf(q)] || 0) + 1;
+        j = -1; ids.forEach((q, x) => { if (noOf(q) !== pn && (j < 0 || left[noOf(q)] > left[noOf(ids[j])])) j = x; }); if (j < 0) j = 0; }
       out.push([lv, ids.splice(j, 1)[0]]);
     }
   };
@@ -1617,7 +1620,7 @@ $("howto").addEventListener("close", () => { if (!load().tut) save((s) => { s.tu
 $("howto-ok").onclick = () => { save((s) => { s.tut = true; }); const d = $("howto"); d.close ? d.close() : d.removeAttribute("open"); };
 
 // 問いの名前（画面の左上の小さな札）
-const KLB = { p: "今のどこ？", d: "五畿七道", k: "昔の国は？", w: "読みから", y: "読みを入れる", m: "道から国", n: "同じ県の国" };
+const KLB = { p: "今のどこ？", d: "五畿七道", k: "昔の国は？", w: "読みから", y: "読みを入れる", m: "道から国", n: "同じ県の国", g: "道に入らない国", h: "県にない国", s: "まぎらわしい国", l: "まぎらわしい読み", t: "道の国の数" };
 
 // ホームの日付が変わったら描き直す（開いたまま0時を過ぎたとき）
 let homeK = null;
@@ -1801,8 +1804,8 @@ function choose(v) {
     buzz(40);
     cur.wrong.push(v); keep(); paint();
     const msg = $("msg"); msg.className = "msg bad";
-    const o = "kwmn".includes(P.kd) ? G.KUNI.find((x) => x.nm === P.opts[v]) : null;
-    msg.textContent = o ? `✕ ちがう。${o.nm}は「${o.yomi}」、${P.kd === "m" ? o.mi + "の国で、" : ""}今の${G.prefName(o.prefs[0])}のあたり。` : "✕ ちがう。";
+    const o = "kwmngsh".includes(P.kd) ? G.KUNI.find((x) => x.nm === P.opts[v]) : null;
+    msg.textContent = o ? `✕ ちがう。${o.nm}は「${o.yomi}」、${P.kd === "m" || P.kd === "g" ? o.mi + "の国で、" : ""}今の${G.prefName(o.prefs[0])}のあたり。` : "✕ ちがう。";
     return;
   }
   win();
