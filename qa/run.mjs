@@ -55,12 +55,18 @@ const idOf = (t) => t.split("|")[0].split(":")[1];
     if (q.kd === "d" && (P.opts[P.ans] !== k.mi || wrong.some((w) => !G.AREAS.includes(w)))) why.push("道");
     if (q.kd === "k" && (P.big !== pn(k.prefs[0]) || P.opts[P.ans] !== k.nm || wrong.some((w) => G.KUNI.find((x) => x.nm === w).prefs.includes(k.prefs[0])))) why.push("その県にかかる国がまちがいに入る");
     if (q.kd === "w" && (P.big !== k.yomi || P.opts[P.ans] !== k.nm || wrong.some((w) => G.KUNI.find((x) => x.nm === w).yomis.some((y) => k.yomis.includes(y))))) why.push("同じ読みの国がまちがいに入る");
+    const KU = (n) => G.KUNI.find((x) => x.nm === n), wk = wrong.map(KU), ak = KU(P.opts[P.ans]);
+    if (q.kd === "g" && (P.big !== k.nm || P.opts.some((o) => !KU(o)) || ak.mi === k.mi || wk.some((x) => x.mi !== k.mi || x === k))) why.push("同じ道に入らない国");
+    if (q.kd === "h") { const pf = k.prefs[0]; if (P.big !== pn(pf) || P.opts.some((o) => !KU(o)) || ak.prefs.includes(pf) || wk.some((x) => !x.prefs.includes(pf)) || G.KUNI.filter((x) => x.prefs.includes(pf)).length < 3) why.push("その県にない国"); }
+    if (q.kd === "s" && (P.big !== k.yomi || P.opts[P.ans] !== k.nm || P.opts.some((o) => !KU(o)) || wk.some((x) => x.yomis.some((y) => k.yomis.includes(y))))) why.push("読みから国（字のにた国）");
+    if (q.kd === "l" && (P.big !== k.nm || P.opts[P.ans] !== k.yomi || new Set(P.opts).size !== 4 || P.opts.filter((o) => G.KUNI.some((x) => x.yomis.includes(o) && x.nm !== k.nm) && o !== k.yomi).length !== 3 || wrong.some((w) => k.yomis.includes(w)))) why.push("国から読み（にた読み）");
+    if (q.kd === "t") { const n = G.KUNI.filter((x) => x.mi === k.mi).length, ns = P.opts.map((o) => parseInt(o)); if (P.opts[P.ans] !== n + "か国" || ns.some((x, i) => i && x <= ns[i - 1]) || ns.some((x) => x < 1) || !P.opts.every((o) => /^\d+か国$/.test(o))) why.push("道の国の数"); }
     if (why.length) bad.push(q.id + " " + why.join("・"));
     pos[P.ans]++;
   }
   check(`問題（${G.QS.length}）：選び肢は4つ・答えはちょうど1つ・その国がかかる県／その県にかかる国／同じ読みの国はまちがいに入れない・入力の問題は国の字を出す`, bad.length === 0, bad.slice(0, 5).join(" / "));
   check("答えの場所は1〜4番に散らばる（どこも15%以上）", pos.every((n) => n / pos.reduce((a, b) => a + b, 0) > 0.15), String(pos));
-  check("問題の数：やさしい136・ふつう204（道から国68を足した）・むずかしい115（同じ県の国47を足した）", G.POOL.map((x) => x.length).join() === "136,204,115" && G.QS.length >= 300);
+  check("問題の数：やさしい136・ふつう204（道から国68を足した）・むずかしい115（同じ県の国47を足した。2026-12-25 から上級だけに足した形を入れて416）", G.POOL0.map((x) => x.length).join() === "136,204,115" && G.POOL.map((x) => x.length).join() === "136,204,416" && G.QS.length >= 300);
   { // 道から国（m）：選び肢のうちその道の国は答えだけ。同じ県の国（n）：今のその都道府県にかかる国は答えだけで、答えは問いの国とおもな所が同じ別の国
     const bad = [];
     for (const q of G.QS.filter((x) => x.kd === "m" || x.kd === "n")) {
@@ -87,18 +93,32 @@ const idOf = (t) => t.split("|")[0].split(":")[1];
     if (hl.length !== 3 || hl.some((t) => t[0] !== "2") || new Set([...no(di), ...no(hi)]).size !== 8) bad.push(d + " 上級");
     if (JSON.stringify(dl) !== JSON.stringify(G.dailyTags(d)) || !dl.every((t) => t.endsWith("|d" + d))) bad.push(d + " 同じにならない");
     if (i > 0 && JSON.stringify(di) === JSON.stringify(G.dailyTags(dayOf(i - 1)).map(idOf))) bad.push(d + " 前の日と同じ");
-    di.forEach((x) => used.add(x));
+    di.forEach((x) => used.add(x)); hi.forEach((x) => used.add(x));
   }
   check("今日の5問（やさしい2・ふつう2・むずかしい1、同じ国は1日に1回）と上級（むずかしい3・今日の5問と国を重ねない）を3年分作れる・前の日と同じ5問にならない", bad.length === 0, bad.slice(0, 5).join(","));
   const worst = [];
   for (const [nm, f] of [["今日", G.dailyTags], ["上級", G.hardTags]]) for (const lv of [0, 1, 2]) {
-    const seq = []; for (let i = 0; i < 365 * 3; i++) for (const t of f(dayOf(i))) if (+t[0] === lv) seq.push(idOf(t));
-    if (!seq.length) continue; const n = G.POOL[lv].length, last = {}; let gap = Infinity;
+    const seq = []; for (let i = 0; i < (nm === "上級" ? G.V3IDX : 365 * 3); i++) for (const t of f(dayOf(i))) if (+t[0] === lv) seq.push(idOf(t)); // 上級は 2026-12-25 から別の選び方（下で見る）
+    if (!seq.length) continue; const n = G.POOL0[lv].length, last = {}; let gap = Infinity;
     seq.forEach((x, j) => { if (last[x] != null) gap = Math.min(gap, j - last[x]); last[x] = j; });
     if (gap < Math.floor(n / 2) - 5) worst.push(`${nm}${lv}:${gap}/${n}`);
   }
   check("今日の5問・上級は、難しさごとに並びを1周するまで同じ問題を出さない（同じ問題の間は半周以上・3年分）", worst.length === 0, worst.join(","));
-  check("3年のうちに、今日の5問で全部の問題が出る", G.POOL.every((p) => p.every((q) => used.has(q))), `${used.size}/${G.QS.length}`);
+  check("3年のうちに、今日の5問・上級で全部の問題が出る", G.POOL.every((p) => p.every((q) => used.has(q))), `${used.size}/${G.QS.length}`);
+  { // 上級（2026-12-25 から）：むずかしい7種類を日ごとに3つずつ回して選ぶ。前の日と同じ種類を出さない（上級が y・n の2種類だけで毎日ほぼ同じだった。2026-12-22）。過去の日は変えない
+    const kdOf = (t) => G.QBY[idOf(t)].kd, hk = (i) => G.hardTags(dayOf(i)).map(kdOf), V = G.V3IDX;
+    let rep = 0, tot = 0, same = 0; const cnt = {}, cov = new Set();
+    for (let i = V + 1; i < V + 1000; i++) { const a = hk(i - 1), b = hk(i); rep += b.filter((k) => a.includes(k)).length; tot += 3; b.forEach((k) => { cnt[k] = (cnt[k] || 0) + 1; if (i < V + 60) cov.add(k); }); if (new Set(b).size !== 3) same++; }
+    check("上級：2026-12-25 から、前の日の上級と同じ種類を1つも出さない・7種類が2か月のうちに全部出る・1日に同じ種類を重ねない", rep === 0 && same === 0 && cov.size === 7 && Object.keys(cnt).length === 7 && Math.min(...Object.values(cnt)) > tot / 3 / 7 * 0.9, `重なり ${rep}/${tot}・${cov.size}種類・${JSON.stringify(cnt)}`);
+    let early = 0; for (let i = 0; i < V; i++) early += G.hardTags(dayOf(i)).filter((t) => "ghslt".includes(kdOf(t))).length;
+    check("上級：足した5つの形（g・h・s・l・t）は 2026-12-25 より前の日には出ず、その日からは出る", early === 0 && [...Array(30)].some((_, j) => G.hardTags(dayOf(V + j)).some((t) => "ghslt".includes(kdOf(t)))), early);
+    const OLD = [[["0:d66|d2026-11-07", "0:p37|d2026-11-07", "1:m31|d2026-11-07", "1:k15|d2026-11-07", "2:n68|d2026-11-07"], ["2:n44|h2026-11-07", "2:y55|h2026-11-07", "2:n59|h2026-11-07"]], [["0:p10|d2026-12-01", "0:p55|d2026-12-01", "1:k1|d2026-12-01", "1:w21|d2026-12-01", "2:n46|d2026-12-01"], ["2:n34|h2026-12-01", "2:y48|h2026-12-01", "2:y43|h2026-12-01"]], [["0:p58|d2026-12-24", "0:p27|d2026-12-24", "1:w26|d2026-12-24", "1:w63|d2026-12-24", "2:n23|d2026-12-24"], ["2:n53|h2026-12-24", "2:y28|h2026-12-24", "2:y52|h2026-12-24"]]];
+    check("過去の日の問題が変わらない（2026-11-07・12-01・12-24 の5問と上級を控えと比べる）", JSON.stringify(["2026-11-07", "2026-12-01", "2026-12-24"].map((d) => [G.dailyTags(d), G.hardTags(d)])) === JSON.stringify(OLD));
+    let dd = 0; for (let i = V; i < V + 400; i++) { const d = dayOf(i), nm = G.dailyTags(d).map(idOf); if (new Set([...nm, ...G.hardTags(d).map(idOf)].map((x) => G.QBY[x].no)).size !== 8) dd++; }
+    check("上級（2026-12-25 から）：今日の5問と国を重ねない", dd === 0, dd);
+    const gaps = []; for (const kd of G.HK.filter((x) => x !== "y" && x !== "n").concat(["y", "n"])) { const seq = []; for (let i = V; i < V + 1000; i++) for (const t of G.hardTags(dayOf(i))) if (kdOf(t) === kd) seq.push(idOf(t)); const last = {}; let gap = Infinity; seq.forEach((x, j) => { if (last[x] != null) gap = Math.min(gap, j - last[x]); last[x] = j; }); if (gap < Math.floor(G.KPOOL[kd].length / 2) - 5) gaps.push(kd + ":" + gap + "/" + G.KPOOL[kd].length); }
+    check("上級（2026-12-25 から）：種類ごとに並びを1周するまで同じ問題を出さない（半周以上）", gaps.length === 0, gaps.join());
+  }
 }
 // ---- 2. ファイルの中身 ----
 const html = readFileSync(path.join(root, "index.html"), "utf8"), game = readFileSync(path.join(root, "game.js"), "utf8");
